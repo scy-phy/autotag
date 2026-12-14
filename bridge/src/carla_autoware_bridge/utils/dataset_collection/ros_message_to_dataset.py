@@ -11,6 +11,7 @@ import shutil
 
 import rclpy
 
+from rclpy.parameter import Parameter
 from rclpy.node import Node
 from rclpy.qos import QoSProfile
 from rosidl_runtime_py.utilities import get_message
@@ -56,7 +57,14 @@ class GenericDatasetRecorder(Node):
     def __init__(self, config_path):
 
         super().__init__("generic_dataset_recorder")
+
+        # Use sim time so recorded reception timestamps are in the same
+        # clock domain as the attack's delay_ms and Autoware's own
+        # timeout_ms -- required to measure real arrival lag, not just
+        # log header stamps (which the attack deliberately leaves unchanged).
         
+        self.set_parameters([Parameter('use_sim_time', Parameter.Type.BOOL, True)])
+
         # Load YAML config --> specifying topics to record and output directory
         with open(config_path, "r") as f:
             self.full_config = yaml.safe_load(f)
@@ -291,6 +299,7 @@ class GenericDatasetRecorder(Node):
 
             data = message_to_ordereddict(msg)
             msg_timestamp = timestamp_ns(msg)
+            recv_timestamp_ns = self.get_clock().now().nanoseconds
             
             frame_is_attacked = self.check_attack_status(msg_timestamp)
 
@@ -300,6 +309,7 @@ class GenericDatasetRecorder(Node):
                 "_data": data,
                 "_is_attacked": frame_is_attacked[0] if frame_is_attacked else False,
                 "_attack_name": frame_is_attacked[1] if frame_is_attacked else "None",
+                "_recv_timestamp_ns": recv_timestamp_ns,
             }
 
             if msg_timestamp and msg_timestamp > 0:

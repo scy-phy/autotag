@@ -1,0 +1,28 @@
+attack_metadata:
+  attack_name: "Latency Attack: LiDAR-Branch Detection Delay Before Fusion"
+  description: >
+    Delays the LiDAR-branch detections (e.g. CenterPoint output) before they
+    reach the camera-LiDAR fusion node, desynchronizing the two modalities
+    that fusion combines. Message content is untouched (only delivery
+    timing is manipulated) approximating the system-level effect of
+    delay attacks as an injected transport delay.
+
+# Same remapping convention as the bounding-box attack's attack_config.yaml:
+# remap the real publishing node's output to "..._raw", and point this
+# attack's "output" at the topic name the downstream node (fusion) actually
+# subscribes to.
+topics:
+  input: /perception/object_recognition/detection/centerpoint/objects_raw
+  output: /perception/object_recognition/detection/centerpoint/objects
+
+pipeline:
+  activation:
+    probability: 1.0   # fraction of frames whose detections get delayed at all
+
+  latency:
+    mode: constant        # constant | random | burst
+    delay_ms: 400.0        # base injected delay (constant/burst baseline)
+    jitter_ms: 30.0         # only used when mode: random
+    burst_probability: 0.05 # only used when mode: burst -- per-frame chance of a spike
+    burst_delay_ms: 400.0   # only used when mode: burst -- delay during a spike
+    max_queue_size: 200     # safety bound; oldest buffered message is dropped if exceeded
